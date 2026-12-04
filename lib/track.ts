@@ -1,23 +1,65 @@
+import { getCache } from '@vercel/functions'
 import type { NextRequest } from 'next/server'
-import { APP_BASE_URL } from './constants';
+import { APP_BASE_URL } from './constants'
 
 const JOYCO_WORKERS_HUB_TOKEN = process.env.JOYCO_WORKERS_HUB_TOKEN || ''
-const DEDUP_TTL = 10_000 // 10 seconds
-const memoryDownloads = new Map<string, number>()
 
-function getClientIp(request: NextRequest): string {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
-  )
-}
+// Component JSONs like /r/button.json, excluding the /r/registry.json catalog.
+const REGISTRY_ITEM_PATH = /^\/r\/(?!registry\.json$)[\w-]+\.json$/
 
-async function trackDownload(path: string, countryCode: string | null) {
-  if (!JOYCO_WORKERS_HUB_TOKEN) {
-    console.error(`[Registry Download] No worker secret found`)
-    return
+// One `shadcn add` fetches the requested item, then every registryDependency
+// (recursively), then the requested item again, all within milliseconds and
+// with identical headers. Only the first request of that burst is the item the
+// user asked for, so later requests from the same IP inside this sliding window
+// are treated as part of the same run.
+//
+// The window lives in Vercel's Runtime Cache, which is shared by every instance
+// in a region, so a dependency landing on a different instance than its parent
+// still sees the run. The CLI only requests dependencies after it has received
+// the parent's JSON, and the parent's write completes before that response is
+// returned, so the dependency's read always comes after the write.
+const CLI_RUN_WINDOW_SECONDS = 10
+const cliRuns = getCache({ namespace: 'shadcn-cli-run' })
+
+/**
+ * Whether the request is a component install by the shadcn CLI. Since v4.3.1
+ * the CLI sends `User-Agent: shadcn`; browsers, crawlers and older CLIs (which
+ * send node-fetch's generic UA) are not counted. Await this before responding.
+ */
+export async function isRegistryDownload(request: NextRequest) {
+  if (
+    !REGISTRY_ITEM_PATH.test(request.nextUrl.pathname) ||
+    request.headers.get('user-agent') !== 'shadcn'
+  ) {
+    return false
   }
 
+  const ip =
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
+
+  try {
+    const inRun = Boolean(await cliRuns.get(ip))
+    await cliRuns.set(ip, true, { ttl: CLI_RUN_WINDOW_SECONDS })
+    return !inRun
+  } catch (error) {
+    // Without the shared window we can't tell the item from its dependencies,
+    // so skip rather than inflate the counts.
+    console.error(
+      '[Registry Download] Runtime Cache unavailable:',
+      error instanceof Error ? error.message : String(error)
+    )
+    return false
+  }
+}
+
+export async function trackRegistryDownload(request: NextRequest) {
+  const path = request.nextUrl.pathname
   const component = path.replace(/^\/r\//, '').replace(/\.json$/, '')
+
+  if (!JOYCO_WORKERS_HUB_TOKEN) {
+    console.info(`[Registry Download] ${component} (not sent: no worker token)`)
+    return
+  }
 
   try {
     const response = await fetch('https://workers.joyco.studio/ingest/event', {
@@ -28,54 +70,24 @@ async function trackDownload(path: string, countryCode: string | null) {
       },
       body: JSON.stringify({
         event_type: 'download',
-        event_name: `registry:${component}`,
+        // New namespace: `registry:*` events counted every fetch of the file.
+        event_name: `shadcn:${component}`,
         origin: APP_BASE_URL,
         path,
-        country: countryCode,
+        country: request.headers.get('x-vercel-ip-country') ?? undefined,
       }),
     })
 
-    if (response.ok) {
-      console.info(
-        `[Registry Download] Tracked download for ${component}`,
-        await response.text()
-      )
-    } else {
+    if (!response.ok) {
       console.error(
-        `[Registry Download] Failed to track for ${component}:`,
+        `[Registry Download] Failed to track ${component}:`,
         await response.text()
       )
     }
-
-    return response.ok
-  } catch (error: unknown) {
+  } catch (error) {
     console.error(
-      `[Registry Download] Failed to track for ${component}:`,
+      `[Registry Download] Failed to track ${component}:`,
       error instanceof Error ? error.message : String(error)
     )
-    return
-  }
-}
-
-export async function trackRegistryDownload(
-  request: NextRequest
-) {
-  const ip = getClientIp(request)
-  const key = `${ip}:${request.nextUrl.pathname}`
-  const now = Date.now()
-  const lastSeen = memoryDownloads.get(key)
-
-  if (lastSeen && now - lastSeen <= DEDUP_TTL) return
-
-  const countryCode = request.headers.get('x-vercel-ip-country') ?? null
-
-  memoryDownloads.set(key, now)
-  await trackDownload(request.nextUrl.pathname, countryCode)
-
-  // Prune stale entries periodically
-  if (memoryDownloads.size > 1000) {
-    for (const [k, t] of memoryDownloads) {
-      if (now - t > DEDUP_TTL) memoryDownloads.delete(k)
-    }
   }
 }

@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-import { trackRegistryDownload } from '@/lib/track'
+import type { NextFetchEvent, NextRequest } from 'next/server'
+import { isRegistryDownload, trackRegistryDownload } from '@/lib/track'
 
-// Matches component JSONs like /r/button.json, excluding the /r/registry.json
-// catalog index that shadcn fetches on init/add.
-const REGISTRY_ITEM_PATH = /^\/r\/(?!registry\.json$)[\w-]+\.json$/
-
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname
 
-  if (REGISTRY_ITEM_PATH.test(pathname)) {
-    await trackRegistryDownload(request)
+  if (await isRegistryDownload(request)) {
+    event.waitUntil(trackRegistryDownload(request))
   }
 
   if (request.nextUrl.searchParams.get('joyco') === '1') {
