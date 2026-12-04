@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server'
 import type { NextFetchEvent, NextRequest } from 'next/server'
 import { isRegistryDownload, trackRegistryDownload } from '@/lib/track'
 
-export function proxy(request: NextRequest, event: NextFetchEvent) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname
 
-  if (isRegistryDownload(request)) {
+  if (await isRegistryDownload(request)) {
     event.waitUntil(trackRegistryDownload(request))
   }
 
