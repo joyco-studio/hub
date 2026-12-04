@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import type { NextFetchEvent, NextRequest } from 'next/server'
+import { isRegistryDownload, trackRegistryDownload } from '@/lib/track'
 
-export function proxy(request: NextRequest) {
+export function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname
+
+  if (isRegistryDownload(request)) {
+    event.waitUntil(trackRegistryDownload(request))
+  }
 
   if (request.nextUrl.searchParams.get('joyco') === '1') {
     const response = NextResponse.next()
