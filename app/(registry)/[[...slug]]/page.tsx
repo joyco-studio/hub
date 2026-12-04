@@ -14,11 +14,10 @@ import {
   source,
 } from '@/lib/source'
 import { getLogNumber, stripLogPrefixFromTitle } from '@/lib/log-utils'
-import { getComponentDownloadStats, getPageViews } from '@/lib/stats'
+import { getPageViews } from '@/lib/stats'
 import { getMDXComponents } from '@/mdx-components'
 import { Author } from '@/components/layout/author'
 import { Maintainers } from '@/components/layout/maintainers'
-import { WeeklyDownloads } from '@/components/layout/weekly-downloads'
 import { TOC } from '@/components/layout/toc'
 import { InferPageType } from 'fumadocs-core/source'
 import { DocLinks } from '@/components/layout/doc-links'
@@ -100,8 +99,7 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 
   const componentSlug = getComponentSlug(page)
   const isLibrary = page.data.type === 'library' && page.data.repo
-  const [downloadStats, pageViews, libraryReadme] = await Promise.all([
-    componentSlug ? getComponentDownloadStats(componentSlug) : null,
+  const [pageViews, libraryReadme] = await Promise.all([
     isLog ? getPageViews(`/logs/${page.slugs[page.slugs.length - 1]}`) : null,
     isLibrary ? getLibraryReadme(page.data.repo!) : null,
   ])
@@ -248,7 +246,6 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
                       : undefined
                   }
                 />
-                {downloadStats && <WeeklyDownloads data={downloadStats} />}
                 {pageViews !== null && <PageViews views={pageViews} />}
               </>
             }
