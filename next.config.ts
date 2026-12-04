@@ -32,6 +32,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...getExternalComponentRedirects(),
+      // Log 20 moved to 19 to close the numbering gap; keep old links alive.
+      {
+        source: '/logs/20-the-glb-loaded-its-textures-didnt',
+        destination: '/logs/19-the-glb-loaded-its-textures-didnt',
+        permanent: true,
+      },
+      {
+        source: '/logs/20-the-glb-loaded-its-textures-didnt.md',
+        destination: '/logs/19-the-glb-loaded-its-textures-didnt.md',
+        permanent: true,
+      },
       {
         source: '/lab/list',
         destination: '/lab?view=list',
