@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'r2.joyco.studio',
       },
+      {
+        protocol: 'https',
+        hostname: 'cdn.f6b3utqhgoa27xqs.joyco.studio',
+      },
     ],
   },
   env: {
