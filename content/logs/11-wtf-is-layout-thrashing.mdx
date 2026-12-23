@@ -36,7 +36,7 @@ But there's a catch: if your JS **writes** to the DOM (invalidating layout) and 
 
 One forced reflow **could** be cheap. But if you do it in a loop (_write, read, write, read_) you force the browser to recalculate layout on every iteration, your fps tank down and there you have ✨ **layout thrashing** ✨.
 
-<Figure src="https://r2.joyco.studio/BmgWX6cPs5No.png" alt="Layout thrashing" width={1904} height={506} />
+<Figure src="https://r2.joyco.studio/_deprecated/BmgWX6cPs5No.png" alt="Layout thrashing" width={1904} height={506} />
 
 ## What triggers it
 
@@ -112,7 +112,7 @@ Most of the time this is completely avoidable, it's just a matter of orchestrati
 4. If a Layout event has a **"Forced reflow"** warning and a stack trace, you've found thrashing
 5. The stack trace tells you exactly which JS line triggered the read
 
-<Figure src="https://r2.joyco.studio/forced-reflow.png" alt="Layout thrashing in DevTools" width={654} height={379} />
+<Figure src="https://r2.joyco.studio/_deprecated/forced-reflow.png" alt="Layout thrashing in DevTools" width={654} height={379} />
 
 But tbh, hunting thrashing with the performance monitor is a pain in the ass. Is full of info and hard to explore with UI. We've built a [skill for this](https://skills.sh/joyco-studio/skills/trace-audit) which is pretty good at it since it uses grep to filter through the whole recording and goes specifically hunting for thrashing.
 If you combine it with no code minification and sourcemaps you can get a pretty good idea of what's going on.
